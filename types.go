@@ -102,6 +102,7 @@ type DeletionCertificateV1 struct {
 	PurgedAt                string         `json:"purged_at"`
 	CanonicalPayloadSHA384  string         `json:"canonical_payload_sha384"`
 	Signature               map[string]any `json:"signature,omitempty"`
+	PQSignature             map[string]any `json:"pq_signature,omitempty"`
 }
 
 type MutationReceipt struct {
