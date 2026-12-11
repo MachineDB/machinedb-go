@@ -1,5 +1,12 @@
 package machinedb
 
+import "encoding/json"
+
+// Bool returns a pointer to v, useful for optional boolean fields such as RecallRequest.IncludeProvenance.
+func Bool(v bool) *bool {
+	return &v
+}
+
 // --- v1 Types ---
 
 type CapabilityDescriptor struct {
@@ -35,17 +42,134 @@ type EpisodeIngestReceipt struct {
 	ContractVersion  string `json:"contract_version"`
 	EpisodeID        string `json:"episode_id"`
 	OperationID      string `json:"operation_id"`
-	State            string `json:"state"`
+	ProcessingState  string `json:"processing_state"`
+	// Deprecated: Use ProcessingState. Populated automatically on JSON unmarshal for backward compatibility.
+	State            string `json:"-"`
 	Replayed         bool   `json:"replayed"`
 	ConsistencyToken string `json:"consistency_token"`
+	AcceptedAt       string `json:"accepted_at,omitempty"`
+}
+
+func (r *EpisodeIngestReceipt) UnmarshalJSON(data []byte) error {
+	type wire struct {
+		ContractVersion  string `json:"contract_version"`
+		EpisodeID        string `json:"episode_id"`
+		OperationID      string `json:"operation_id"`
+		ProcessingState  string `json:"processing_state"`
+		State            string `json:"state"`
+		Replayed         bool   `json:"replayed"`
+		ConsistencyToken string `json:"consistency_token"`
+		AcceptedAt       string `json:"accepted_at,omitempty"`
+	}
+	var w wire
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	state := w.ProcessingState
+	if state == "" {
+		state = w.State
+	}
+	r.ContractVersion = w.ContractVersion
+	r.EpisodeID = w.EpisodeID
+	r.OperationID = w.OperationID
+	r.ProcessingState = state
+	r.State = state
+	r.Replayed = w.Replayed
+	r.ConsistencyToken = w.ConsistencyToken
+	r.AcceptedAt = w.AcceptedAt
+	return nil
+}
+
+func (r EpisodeIngestReceipt) MarshalJSON() ([]byte, error) {
+	type wire struct {
+		ContractVersion  string `json:"contract_version"`
+		EpisodeID        string `json:"episode_id"`
+		OperationID      string `json:"operation_id"`
+		ProcessingState  string `json:"processing_state"`
+		Replayed         bool   `json:"replayed"`
+		ConsistencyToken string `json:"consistency_token"`
+		AcceptedAt       string `json:"accepted_at,omitempty"`
+	}
+	state := r.ProcessingState
+	if state == "" {
+		state = r.State
+	}
+	return json.Marshal(wire{
+		ContractVersion:  r.ContractVersion,
+		EpisodeID:        r.EpisodeID,
+		OperationID:      r.OperationID,
+		ProcessingState:  state,
+		Replayed:         r.Replayed,
+		ConsistencyToken: r.ConsistencyToken,
+		AcceptedAt:       r.AcceptedAt,
+	})
 }
 
 type OperationStatusResponse struct {
 	ContractVersion  string  `json:"contract_version"`
 	OperationID      string  `json:"operation_id"`
-	State            string  `json:"state"`
+	ProcessingState  string  `json:"processing_state"`
+	// Deprecated: Use ProcessingState. Populated automatically on JSON unmarshal for backward compatibility.
+	State            string  `json:"-"`
 	UpdatedAt        string  `json:"updated_at"`
 	ConsistencyToken *string `json:"consistency_token,omitempty"`
+}
+
+func (r *OperationStatusResponse) UnmarshalJSON(data []byte) error {
+	type wire struct {
+		ContractVersion  string  `json:"contract_version"`
+		OperationID      string  `json:"operation_id"`
+		ProcessingState  string  `json:"processing_state"`
+		State            string  `json:"state"`
+		UpdatedAt        string  `json:"updated_at"`
+		ConsistencyToken *string `json:"consistency_token,omitempty"`
+	}
+	var w wire
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	state := w.ProcessingState
+	if state == "" {
+		state = w.State
+	}
+	r.ContractVersion = w.ContractVersion
+	r.OperationID = w.OperationID
+	r.ProcessingState = state
+	r.State = state
+	r.UpdatedAt = w.UpdatedAt
+	r.ConsistencyToken = w.ConsistencyToken
+	return nil
+}
+
+func (r OperationStatusResponse) MarshalJSON() ([]byte, error) {
+	type wire struct {
+		ContractVersion  string  `json:"contract_version"`
+		OperationID      string  `json:"operation_id"`
+		ProcessingState  string  `json:"processing_state"`
+		UpdatedAt        string  `json:"updated_at"`
+		ConsistencyToken *string `json:"consistency_token,omitempty"`
+	}
+	state := r.ProcessingState
+	if state == "" {
+		state = r.State
+	}
+	return json.Marshal(wire{
+		ContractVersion:  r.ContractVersion,
+		OperationID:      r.OperationID,
+		ProcessingState:  state,
+		UpdatedAt:        r.UpdatedAt,
+		ConsistencyToken: r.ConsistencyToken,
+	})
+}
+
+// ReadPurposeOptions attaches purpose-bound privacy and minimum-data release headers
+// (`X-MachineDB-*`) to recall requests.
+type ReadPurposeOptions struct {
+	ReadPurpose       string
+	MaxClassification string
+	ReleaseMode       string
+	MaxReleaseBytes   int
+	RedactFields      []string
 }
 
 type RecallRequest struct {
@@ -58,17 +182,28 @@ type RecallRequest struct {
 	MaxContextTokens  int      `json:"max_context_tokens,omitempty"`
 	Consistency       string   `json:"consistency,omitempty"`
 	ReadAfter         *string  `json:"read_after,omitempty"`
-	IncludeProvenance bool     `json:"include_provenance"`
+	// IncludeProvenance defaults to true when nil. Use Bool(false) to explicitly omit provenance.
+	IncludeProvenance *bool    `json:"include_provenance"`
+}
+
+type RecallSourceRef struct {
+	SourceID      string `json:"source_id"`
+	SourceVersion string `json:"source_version"`
 }
 
 type RecallSegment struct {
-	SegmentID       string           `json:"segment_id"`
-	Boundary        string           `json:"boundary"`
-	ScopeKey        string           `json:"scope_key"`
-	Content         string           `json:"content"`
-	Score           *float64         `json:"score,omitempty"`
-	EstimatedTokens int              `json:"estimated_tokens,omitempty"`
-	Provenance      []map[string]any `json:"provenance,omitempty"`
+	SegmentID       string            `json:"segment_id"`
+	Boundary        string            `json:"boundary"`
+	ScopeKey        string            `json:"scope_key,omitempty"`
+	ContentType     string            `json:"content_type,omitempty"`
+	Content         any               `json:"content"`
+	Classification  string            `json:"classification,omitempty"`
+	Score           *float64          `json:"score,omitempty"`
+	EstimatedTokens int               `json:"estimated_tokens,omitempty"`
+	SourceRefs      []RecallSourceRef `json:"source_refs,omitempty"`
+	ConflictGroup   *string           `json:"conflict_group,omitempty"`
+	// Deprecated: Use SourceRefs.
+	Provenance      []map[string]any  `json:"provenance,omitempty"`
 }
 
 type RecallTiming struct {
@@ -108,9 +243,58 @@ type DeletionCertificateV1 struct {
 type MutationReceipt struct {
 	ContractVersion     string                 `json:"contract_version"`
 	OperationID         string                 `json:"operation_id"`
-	State               string                 `json:"state"`
+	ProcessingState     string                 `json:"processing_state"`
+	// Deprecated: Use ProcessingState. Populated automatically on JSON unmarshal for backward compatibility.
+	State               string                 `json:"-"`
 	ConsistencyToken    string                 `json:"consistency_token"`
 	DeletionCertificate *DeletionCertificateV1 `json:"deletion_certificate,omitempty"`
+}
+
+func (r *MutationReceipt) UnmarshalJSON(data []byte) error {
+	type wire struct {
+		ContractVersion     string                 `json:"contract_version"`
+		OperationID         string                 `json:"operation_id"`
+		ProcessingState     string                 `json:"processing_state"`
+		State               string                 `json:"state"`
+		ConsistencyToken    string                 `json:"consistency_token"`
+		DeletionCertificate *DeletionCertificateV1 `json:"deletion_certificate,omitempty"`
+	}
+	var w wire
+	if err := json.Unmarshal(data, &w); err != nil {
+		return err
+	}
+	state := w.ProcessingState
+	if state == "" {
+		state = w.State
+	}
+	r.ContractVersion = w.ContractVersion
+	r.OperationID = w.OperationID
+	r.ProcessingState = state
+	r.State = state
+	r.ConsistencyToken = w.ConsistencyToken
+	r.DeletionCertificate = w.DeletionCertificate
+	return nil
+}
+
+func (r MutationReceipt) MarshalJSON() ([]byte, error) {
+	type wire struct {
+		ContractVersion     string                 `json:"contract_version"`
+		OperationID         string                 `json:"operation_id"`
+		State               string                 `json:"state"`
+		ConsistencyToken    string                 `json:"consistency_token"`
+		DeletionCertificate *DeletionCertificateV1 `json:"deletion_certificate,omitempty"`
+	}
+	state := r.ProcessingState
+	if state == "" {
+		state = r.State
+	}
+	return json.Marshal(wire{
+		ContractVersion:     r.ContractVersion,
+		OperationID:         r.OperationID,
+		State:               state,
+		ConsistencyToken:    r.ConsistencyToken,
+		DeletionCertificate: r.DeletionCertificate,
+	})
 }
 
 // --- v2 Explain Types ---
@@ -269,6 +453,7 @@ type BranchMergeRequest struct {
 	ScopeKey       string `json:"scope_key,omitempty"`
 	ConflictPolicy string `json:"conflict_policy,omitempty"`
 	ReasonCode     string `json:"reason_code,omitempty"`
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }
 
 type BranchMergeResponse struct {

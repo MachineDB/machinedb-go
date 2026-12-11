@@ -1,0 +1,25 @@
+{
+  "contract_version": "1.0.0",
+  "tenant_isolation": "single_tenant_instance",
+  "capabilities": [
+    {
+      "name": "episode_ingest",
+      "state": "available",
+      "contract_version": "1.0.0",
+      "limits": {
+        "max_content_bytes": 1048576
+      }
+    },
+    {
+      "name": "current_context_recall",
+      "state": "available",
+      "contract_version": "1.0.0"
+    },
+    {
+      "name": "purge",
+      "state": "degraded",
+      "contract_version": "1.0.0",
+      "weaker_guarantee": "kms_signer_optional_in_local_dev"
+    }
+  ]
+}

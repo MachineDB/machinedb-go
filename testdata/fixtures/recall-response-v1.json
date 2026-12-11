@@ -1,0 +1,43 @@
+{
+  "contract_version": "1.0.0",
+  "recall_id": "01950000-0000-7000-8000-000000000003",
+  "consistency": "read_after_write",
+  "source_cut_token": "ctok_01950000_0001",
+  "segments": [
+    {
+      "segment_id": "seg_text_01",
+      "boundary": "data",
+      "content_type": "text",
+      "content": "Production deploy window moved to Thursday 14:00 UTC.",
+      "classification": "internal",
+      "source_refs": [
+        {
+          "source_id": "01950000-0000-7000-8000-000000000001",
+          "source_version": "01950000-0000-7000-8000-000000000011"
+        }
+      ]
+    },
+    {
+      "segment_id": "seg_json_02",
+      "boundary": "data",
+      "content_type": "json",
+      "content": {
+        "service": "billing-api",
+        "window_utc": "Thursday 14:00",
+        "approved": true
+      },
+      "classification": "confidential",
+      "source_refs": [
+        {
+          "source_id": "01950000-0000-7000-8000-000000000009",
+          "source_version": "01950000-0000-7000-8000-000000000019"
+        }
+      ],
+      "conflict_group": "deploy-window"
+    }
+  ],
+  "suppressed_count": 1,
+  "timing": {
+    "total_ms": 2
+  }
+}

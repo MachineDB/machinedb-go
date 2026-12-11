@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -94,6 +95,10 @@ func (c *Client) OperationStatus(ctx context.Context, operationID string) (*Oper
 }
 
 func (c *Client) Recall(ctx context.Context, req RecallRequest) (*RecallResponse, error) {
+	return c.RecallWithPurpose(ctx, req, nil)
+}
+
+func (c *Client) RecallWithPurpose(ctx context.Context, req RecallRequest, purpose *ReadPurposeOptions) (*RecallResponse, error) {
 	if req.MaxCandidates == 0 {
 		req.MaxCandidates = 20
 	}
@@ -106,8 +111,30 @@ func (c *Client) Recall(ctx context.Context, req RecallRequest) (*RecallResponse
 	if req.Consistency == "" {
 		req.Consistency = "eventual"
 	}
+	if req.IncludeProvenance == nil {
+		req.IncludeProvenance = Bool(true)
+	}
+	var headers map[string]string
+	if purpose != nil {
+		headers = map[string]string{}
+		if purpose.ReadPurpose != "" {
+			headers["X-MachineDB-Read-Purpose"] = purpose.ReadPurpose
+		}
+		if purpose.MaxClassification != "" {
+			headers["X-MachineDB-Max-Classification"] = purpose.MaxClassification
+		}
+		if purpose.ReleaseMode != "" {
+			headers["X-MachineDB-Release-Mode"] = purpose.ReleaseMode
+		}
+		if purpose.MaxReleaseBytes > 0 {
+			headers["X-MachineDB-Max-Release-Bytes"] = strconv.Itoa(purpose.MaxReleaseBytes)
+		}
+		if len(purpose.RedactFields) > 0 {
+			headers["X-MachineDB-Redact-Fields"] = strings.Join(purpose.RedactFields, ",")
+		}
+	}
 	var out RecallResponse
-	if err := c.doJSON(ctx, http.MethodPost, "/v1/recall", req, nil, &out); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, "/v1/recall", req, headers, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -249,16 +276,28 @@ func (c *Client) DiffBranch(ctx context.Context, branchID, scopeKey string) (*Br
 func (c *Client) MergeBranch(ctx context.Context, branchID string, req BranchMergeRequest) (*BranchMergeResponse, error) {
 	var out BranchMergeResponse
 	path := "/v2/branches/" + url.PathEscape(branchID) + "/merge"
-	if err := c.doJSON(ctx, http.MethodPost, path, req, nil, &out); err != nil {
+	var headers map[string]string
+	if req.IdempotencyKey != "" {
+		headers = map[string]string{"Idempotency-Key": req.IdempotencyKey}
+	}
+	if err := c.doJSON(ctx, http.MethodPost, path, req, headers, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
 func (c *Client) DropBranch(ctx context.Context, branchID, scopeKey string) (*BranchDropResponse, error) {
+	return c.DropBranchWithIdempotency(ctx, branchID, scopeKey, "")
+}
+
+func (c *Client) DropBranchWithIdempotency(ctx context.Context, branchID, scopeKey, idempotencyKey string) (*BranchDropResponse, error) {
 	var out BranchDropResponse
 	path := withQuery("/v2/branches/"+url.PathEscape(branchID), map[string]string{"scope_key": scopeKey})
-	if err := c.doJSON(ctx, http.MethodDelete, path, nil, nil, &out); err != nil {
+	var headers map[string]string
+	if idempotencyKey != "" {
+		headers = map[string]string{"Idempotency-Key": idempotencyKey}
+	}
+	if err := c.doJSON(ctx, http.MethodDelete, path, nil, headers, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

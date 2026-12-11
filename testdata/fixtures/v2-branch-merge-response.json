@@ -1,0 +1,10 @@
+{
+  "contract_version": "2.0.0",
+  "scope_key": "default",
+  "branch_id": "01950000-0000-7000-8000-000000000099",
+  "target_branch_id": "01950000-0000-7000-8000-000000000000",
+  "status": "merged",
+  "merged_proposals": 2,
+  "conflicts": [],
+  "lifecycle_epoch": 6
+}

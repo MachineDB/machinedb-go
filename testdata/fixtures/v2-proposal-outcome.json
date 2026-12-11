@@ -1,0 +1,21 @@
+{
+  "contract_version": "2.0.0",
+  "proposal_id": "01950000-0000-7000-8000-000000000050",
+  "kind": "assert",
+  "status": "committed",
+  "revalidated_commit_sequence": 13,
+  "lifecycle_epoch": 4,
+  "lifecycle_record": {
+    "version_ref": "01950000-0000-7000-8000-000000000051:01950000-0000-7000-8000-000000000052",
+    "branch_id": "01950000-0000-7000-8000-000000000000",
+    "claim_key": "deploy.window",
+    "cognitive_kind": "fact",
+    "lifecycle_state": "active",
+    "resolution_status": "accepted",
+    "evidence_refs": [
+      "01950000-0000-7000-8000-000000000001:01950000-0000-7000-8000-000000000011"
+    ],
+    "updated_at_epoch": 4,
+    "last_proposal_id": "01950000-0000-7000-8000-000000000050"
+  }
+}

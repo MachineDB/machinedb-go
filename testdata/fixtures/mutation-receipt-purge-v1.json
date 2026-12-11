@@ -1,0 +1,30 @@
+{
+  "contract_version": "1.0.0",
+  "operation_id": "01950000-0000-7000-8000-000000000004",
+  "state": "purged",
+  "consistency_token": "ctok_01950000_0004",
+  "deletion_certificate": {
+    "certificate_version": "1.0.0",
+    "deletion_id": "01950000-0000-7000-8000-000000000044",
+    "target_ref": "01950000-0000-7000-8000-000000000001",
+    "reason_code": "gdpr_erasure",
+    "commit_sequence": 12,
+    "commit_record_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "deletion_ledger_watermark": 3,
+    "purged_at": "2026-12-03T18:05:00Z",
+    "canonical_payload_sha384": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "signature": {
+      "algorithm": "ECDSA_SHA_384",
+      "key_id": "arn:aws:kms:us-east-1:123456789012:key/purge-signer",
+      "signature_b64": "bW9jay1lY2RzYS1zaWc=",
+      "signed_at": "2026-12-03T18:05:00Z"
+    },
+    "pq_signature": {
+      "algorithm": "ML_DSA_SHAKE_256",
+      "key_spec": "ML_DSA_87",
+      "key_id": "arn:aws:kms:us-east-1:123456789012:key/purge-signer-pq",
+      "signature_b64": "bW9jay1tbGRzYTg3LXNpZw==",
+      "signed_at": "2026-12-03T18:05:00Z"
+    }
+  }
+}

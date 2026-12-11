@@ -1,0 +1,9 @@
+{
+  "contract_version": "1.0.0",
+  "episode_id": "01950000-0000-7000-8000-000000000001",
+  "operation_id": "01950000-0000-7000-8000-000000000002",
+  "consistency_token": "ctok_01950000_0001",
+  "processing_state": "recall_ready",
+  "replayed": false,
+  "accepted_at": "2026-12-03T18:00:00Z"
+}
