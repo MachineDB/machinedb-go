@@ -167,6 +167,15 @@ func (c *Client) Purge(ctx context.Context, req MutationRequest, idempotencyKey 
 	return &out, nil
 }
 
+func (c *Client) PurgeStatus(ctx context.Context, operationID string) (*OperationStatusResponse, error) {
+	var out OperationStatusResponse
+	path := "/v1/purges/" + url.PathEscape(operationID)
+	if err := c.doJSON(ctx, http.MethodGet, path, nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // --- v2 Explain API ---
 
 func (c *Client) CapabilitiesV2(ctx context.Context) (*CapabilitiesV2Response, error) {

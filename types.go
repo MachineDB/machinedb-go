@@ -106,23 +106,25 @@ func (r EpisodeIngestReceipt) MarshalJSON() ([]byte, error) {
 }
 
 type OperationStatusResponse struct {
-	ContractVersion  string  `json:"contract_version"`
-	OperationID      string  `json:"operation_id"`
-	ProcessingState  string  `json:"processing_state"`
+	ContractVersion     string                 `json:"contract_version"`
+	OperationID         string                 `json:"operation_id"`
+	ProcessingState     string                 `json:"processing_state"`
 	// Deprecated: Use ProcessingState. Populated automatically on JSON unmarshal for backward compatibility.
-	State            string  `json:"-"`
-	UpdatedAt        string  `json:"updated_at"`
-	ConsistencyToken *string `json:"consistency_token,omitempty"`
+	State               string                 `json:"-"`
+	UpdatedAt           string                 `json:"updated_at"`
+	ConsistencyToken    *string                `json:"consistency_token,omitempty"`
+	DeletionCertificate *DeletionCertificateV1 `json:"deletion_certificate,omitempty"`
 }
 
 func (r *OperationStatusResponse) UnmarshalJSON(data []byte) error {
 	type wire struct {
-		ContractVersion  string  `json:"contract_version"`
-		OperationID      string  `json:"operation_id"`
-		ProcessingState  string  `json:"processing_state"`
-		State            string  `json:"state"`
-		UpdatedAt        string  `json:"updated_at"`
-		ConsistencyToken *string `json:"consistency_token,omitempty"`
+		ContractVersion     string                 `json:"contract_version"`
+		OperationID         string                 `json:"operation_id"`
+		ProcessingState     string                 `json:"processing_state"`
+		State               string                 `json:"state"`
+		UpdatedAt           string                 `json:"updated_at"`
+		ConsistencyToken    *string                `json:"consistency_token,omitempty"`
+		DeletionCertificate *DeletionCertificateV1 `json:"deletion_certificate,omitempty"`
 	}
 	var w wire
 	if err := json.Unmarshal(data, &w); err != nil {
@@ -138,27 +140,30 @@ func (r *OperationStatusResponse) UnmarshalJSON(data []byte) error {
 	r.State = state
 	r.UpdatedAt = w.UpdatedAt
 	r.ConsistencyToken = w.ConsistencyToken
+	r.DeletionCertificate = w.DeletionCertificate
 	return nil
 }
 
 func (r OperationStatusResponse) MarshalJSON() ([]byte, error) {
 	type wire struct {
-		ContractVersion  string  `json:"contract_version"`
-		OperationID      string  `json:"operation_id"`
-		ProcessingState  string  `json:"processing_state"`
-		UpdatedAt        string  `json:"updated_at"`
-		ConsistencyToken *string `json:"consistency_token,omitempty"`
+		ContractVersion     string                 `json:"contract_version"`
+		OperationID         string                 `json:"operation_id"`
+		ProcessingState     string                 `json:"processing_state"`
+		UpdatedAt           string                 `json:"updated_at"`
+		ConsistencyToken    *string                `json:"consistency_token,omitempty"`
+		DeletionCertificate *DeletionCertificateV1 `json:"deletion_certificate,omitempty"`
 	}
 	state := r.ProcessingState
 	if state == "" {
 		state = r.State
 	}
 	return json.Marshal(wire{
-		ContractVersion:  r.ContractVersion,
-		OperationID:      r.OperationID,
-		ProcessingState:  state,
-		UpdatedAt:        r.UpdatedAt,
-		ConsistencyToken: r.ConsistencyToken,
+		ContractVersion:     r.ContractVersion,
+		OperationID:         r.OperationID,
+		ProcessingState:     state,
+		UpdatedAt:           r.UpdatedAt,
+		ConsistencyToken:    r.ConsistencyToken,
+		DeletionCertificate: r.DeletionCertificate,
 	})
 }
 
@@ -226,18 +231,35 @@ type MutationRequest struct {
 	ExpectedVersion *string `json:"expected_version,omitempty"`
 }
 
+type CloudBackupPurgeLedgerV1 struct {
+	RecordedInControlPlane bool    `json:"recorded_in_control_plane"`
+	ReplayEnforcedOnRestore bool   `json:"replay_enforced_on_restore"`
+	LatestBackupID         *string `json:"latest_backup_id,omitempty"`
+	LatestBackupAt         *string `json:"latest_backup_at,omitempty"`
+	VerifiedAt             string  `json:"verified_at"`
+}
+
+type DeletionCompositionV1 struct {
+	EnginePurge            string                    `json:"engine_purge"`
+	ProjectionDrain        string                    `json:"projection_drain"`
+	ReceiptLedger          string                    `json:"receipt_ledger"`
+	ExternalDeletionLedger string                    `json:"external_deletion_ledger"`
+	CloudBackupLedger      *CloudBackupPurgeLedgerV1 `json:"cloud_backup_ledger,omitempty"`
+}
+
 type DeletionCertificateV1 struct {
-	CertificateVersion      string         `json:"certificate_version"`
-	DeletionID              string         `json:"deletion_id"`
-	TargetRef               string         `json:"target_ref"`
-	ReasonCode              string         `json:"reason_code"`
-	CommitSequence          uint64         `json:"commit_sequence"`
-	CommitRecordHash        string         `json:"commit_record_hash"`
-	DeletionLedgerWatermark uint64         `json:"deletion_ledger_watermark"`
-	PurgedAt                string         `json:"purged_at"`
-	CanonicalPayloadSHA384  string         `json:"canonical_payload_sha384"`
-	Signature               map[string]any `json:"signature,omitempty"`
-	PQSignature             map[string]any `json:"pq_signature,omitempty"`
+	CertificateVersion      string                 `json:"certificate_version"`
+	DeletionID              string                 `json:"deletion_id"`
+	TargetRef               string                 `json:"target_ref"`
+	ReasonCode              string                 `json:"reason_code"`
+	CommitSequence          uint64                 `json:"commit_sequence"`
+	CommitRecordHash        string                 `json:"commit_record_hash"`
+	DeletionLedgerWatermark uint64                 `json:"deletion_ledger_watermark"`
+	PurgedAt                string                 `json:"purged_at"`
+	CanonicalPayloadSHA384  string                 `json:"canonical_payload_sha384"`
+	Signature               map[string]any         `json:"signature,omitempty"`
+	PQSignature             map[string]any         `json:"pq_signature,omitempty"`
+	Composition             *DeletionCompositionV1 `json:"composition,omitempty"`
 }
 
 type MutationReceipt struct {

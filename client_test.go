@@ -2,10 +2,18 @@ package machinedb
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -218,5 +226,114 @@ func TestClientV1AndV2Endpoints(t *testing.T) {
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != 401 || apiErr.Code != "unauthenticated" {
 		t.Fatalf("expected 401 APIError, got: %v", err)
+	}
+}
+
+func TestPurgeStatusAndOfflineCertificateVerifier(t *testing.T) {
+	priv, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generate P-384 key: %v", err)
+	}
+	pubDER, err := x509.MarshalPKIXPublicKey(&priv.PublicKey)
+	if err != nil {
+		t.Fatalf("marshal SPKI: %v", err)
+	}
+	pubPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}))
+
+	backupID := "bkp_upg_1798155722_0f5ad40e"
+	backupAt := "2026-12-24T19:00:00Z"
+	cert := DeletionCertificateV1{
+		CertificateVersion:      "1.0.0",
+		DeletionID:              "0123456789abcdef0123456789abcdef",
+		TargetRef:               "ep_01j8example",
+		ReasonCode:              "gdpr_erasure",
+		CommitSequence:          42,
+		CommitRecordHash:        strings.Repeat("ab", 48),
+		DeletionLedgerWatermark: 7,
+		PurgedAt:                "2026-12-24T19:30:00.123456789Z",
+		Composition: &DeletionCompositionV1{
+			EnginePurge:            "completed",
+			ProjectionDrain:        "completed",
+			ReceiptLedger:          "completed",
+			ExternalDeletionLedger: "recorded",
+			CloudBackupLedger: &CloudBackupPurgeLedgerV1{
+				RecordedInControlPlane:  true,
+				ReplayEnforcedOnRestore: true,
+				LatestBackupID:          &backupID,
+				LatestBackupAt:          &backupAt,
+				VerifiedAt:              "2026-12-24T19:30:01Z",
+			},
+		},
+	}
+
+	digestHex, err := ComputeDeletionCertificateSHA384(&cert)
+	if err != nil {
+		t.Fatalf("compute digest: %v", err)
+	}
+	const golden = "2dfc7d5c3120b9feea57fab210cb4c8b4eaf82feae4c9bb2b1a5ab9cc783104068b90b9397d1d585699f331ca19898d1"
+	if digestHex != golden {
+		t.Fatalf("golden SHA-384 mismatch: got %s want %s", digestHex, golden)
+	}
+	cert.CanonicalPayloadSHA384 = digestHex
+
+	digestBytes, _ := hex.DecodeString(digestHex)
+	sigDER, err := ecdsa.SignASN1(rand.Reader, priv, digestBytes)
+	if err != nil {
+		t.Fatalf("sign digest: %v", err)
+	}
+	cert.Signature = map[string]any{
+		"algorithm":     "ECDSA_SHA_384",
+		"key_spec":      "ECC_NIST_P384",
+		"key_id":        "alias/machinedb-purge-signer-prod",
+		"signature_b64": base64.StdEncoding.EncodeToString(sigDER),
+		"signed_at":     "2026-12-24T19:30:01Z",
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/purges/01950000-0000-7000-8000-000000000055" {
+			_ = json.NewEncoder(w).Encode(OperationStatusResponse{
+				ContractVersion:     "1.0.0",
+				OperationID:         "01950000-0000-7000-8000-000000000055",
+				ProcessingState:     "purged",
+				UpdatedAt:           "2026-12-24T19:30:01Z",
+				DeletionCertificate: &cert,
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer srv.Close()
+
+	client, err := NewClient(srv.URL, "mdb_ro_go_verify_123456")
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	status, err := client.PurgeStatus(context.Background(), "01950000-0000-7000-8000-000000000055")
+	if err != nil {
+		t.Fatalf("PurgeStatus: %v", err)
+	}
+	if status.DeletionCertificate == nil || status.DeletionCertificate.Composition == nil || status.DeletionCertificate.Composition.CloudBackupLedger == nil || !status.DeletionCertificate.Composition.CloudBackupLedger.RecordedInControlPlane {
+		t.Fatalf("expected composed cloud_backup_ledger, got %+v", status.DeletionCertificate)
+	}
+
+	report, err := VerifyDeletionCertificate(status.DeletionCertificate, pubPEM)
+	if err != nil {
+		t.Fatalf("VerifyDeletionCertificate failed: %v", err)
+	}
+	if !report.DigestVerified || !report.ClassicalSignatureVerified {
+		t.Fatalf("expected full verification, got %+v", report)
+	}
+
+	pqMsg, err := PQSigningMessageBytes(status.DeletionCertificate)
+	if err != nil || len(pqMsg) != len(DeletionCertificatePQDomain)+48 {
+		t.Fatalf("unexpected PQ signing message: len=%d err=%v", len(pqMsg), err)
+	}
+
+	tampered := *status.DeletionCertificate
+	tampered.CommitSequence++
+	if _, err := VerifyDeletionCertificate(&tampered, pubPEM); err == nil {
+		t.Fatalf("expected tampered certificate to fail verification")
 	}
 }
